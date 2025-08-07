@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auth Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .success {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .log {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔐 Authentication Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Authentication System</h2>
+        <p>This tests the authentication checks we added to the dialer.</p>
+        
+        <button onclick="testNoAuth()">Test Call Without Auth</button>
+        <button onclick="testWithAuth()">Test Call With Auth</button>
+        <button onclick="clearLog()">Clear Log</button>
+        
+        <div id="log" class="log"></div>
+    </div>
+
+    <script>
+        let token = null;
+        
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toISOString();
+            const color = type === 'error' ? '#dc3545' : type === 'success' ? '#28a745' : '#007bff';
+            logDiv.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+        
+        // Mock the startCall function with authentication checks
+        async function startCall(phoneNumber, leadId = null) {
+            log(`🚨 [DIAGNOSTIC] startCall called for: ${phoneNumber}`);
+            
+            // 🔐 AUTHENTICATION CHECK - Prevent unauthorized calls
+            if (!token) {
+                log('🚨 [AUTH] BLOCKED - No authentication token found', 'error');
+                log('🚨 [AUTH] Would show login screen here', 'error');
+                return { success: false, message: 'Authentication required. Please log in.' };
+            }
+            
+            // Validate token with backend
+            try {
+                const isValid = await validateStoredToken(token);
+                if (!isValid) {
+                    log('🚨 [AUTH] BLOCKED - Invalid or expired token', 'error');
+                    log('🚨 [AUTH] Would clear storage and show login screen', 'error');
+                    return { success: false, message: 'Session expired. Please log in again.' };
+                }
+            } catch (error) {
+                log(`🚨 [AUTH] BLOCKED - Token validation failed: ${error.message}`, 'error');
+                log('🚨 [AUTH] Would show login screen', 'error');
+                return { success: false, message: 'Authentication failed. Please log in.' };
+            }
+            
+            log('✅ [AUTH] Authentication passed, proceeding with call', 'success');
+            return { success: true, message: 'Call initiated successfully' };
+        }
+        
+        // Mock token validation
+        async function validateStoredToken(token) {
+            if (!token) return false;
+            if (token === 'invalid') return false;
+            if (token === 'expired') return false;
+            return true;
+        }
+        
+        async function testNoAuth() {
+            log('🧪 Testing call without authentication...');
+            token = null;
+            const result = await startCall('+1234567890');
+            log(`Result: ${JSON.stringify(result)}`);
+        }
+        
+        async function testWithAuth() {
+            log('🧪 Testing call with valid authentication...');
+            token = 'valid-token';
+            const result = await startCall('+1234567890');
+            log(`Result: ${JSON.stringify(result)}`);
+        }
+        
+        // Test different scenarios
+        async function runAllTests() {
+            log('🧪 Running all authentication tests...');
+            
+            // Test 1: No token
+            log('\n--- Test 1: No Authentication Token ---');
+            token = null;
+            await startCall('+1234567890');
+            
+            // Test 2: Invalid token
+            log('\n--- Test 2: Invalid Token ---');
+            token = 'invalid';
+            await startCall('+1234567890');
+            
+            // Test 3: Expired token
+            log('\n--- Test 3: Expired Token ---');
+            token = 'expired';
+            await startCall('+1234567890');
+            
+            // Test 4: Valid token
+            log('\n--- Test 4: Valid Token ---');
+            token = 'valid-token';
+            await startCall('+1234567890');
+            
+            log('\n✅ All tests completed!');
+        }
+        
+        // Auto-run tests on page load
+        window.onload = function() {
+            log('🔐 Authentication Test Page Loaded');
+            log('This simulates the authentication checks we added to the dialer');
+            setTimeout(runAllTests, 1000);
+        };
+    </script>
+</body>
+</html> 
