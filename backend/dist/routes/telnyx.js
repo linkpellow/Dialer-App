@@ -40,6 +40,7 @@ exports.default = telnyxWebhook;
 const express_1 = __importStar(require("express"));
 const crypto_1 = __importDefault(require("crypto"));
 const Call_1 = __importDefault(require("../models/Call"));
+// import { Server as IOServer } from 'socket.io';
 const path_1 = __importDefault(require("path"));
 const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config({ path: path_1.default.resolve(__dirname, '../../../.env') });
@@ -85,7 +86,7 @@ function telnyxWebhook(io) {
             const newStatus = statusMap[eventType];
             if (newStatus) {
                 await Call_1.default.findOneAndUpdate({ callControlId }, { status: newStatus });
-                io.to(`call_${callControlId}`).emit('call-status', { status: newStatus, eventType });
+                io?.to?.(`call_${callControlId}`)?.emit?.('call-status', { status: newStatus, eventType });
             }
             return res.status(200).json({ received: true });
         }

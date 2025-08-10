@@ -115,7 +115,9 @@ loginForm.addEventListener('submit', async (e) => {
     
     apiClient.setToken(token);
     websocketManager.setToken(token);
-    
+    // Connect WebSocket after we have a token
+    websocketManager.connect();
+
     console.log('Login successful, token stored');
     showMainScreen();
     await leadsManager.loadLeads();
@@ -573,8 +575,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   
   // Connect WebSocket immediately
-  console.log('🔧 [WEBSOCKET] Connecting immediately on startup...');
-  websocketManager.connect();
+  console.log('🔧 [WEBSOCKET] Skipping immediate WebSocket connect (waiting for auth token)...');
   setupWebSocketHandlers();
   
   // Add event listeners
@@ -635,6 +636,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.log('Valid token found, auto-logging in...');
       showMainScreen();
       await leadsManager.loadLeads();
+      // Connect WebSocket now that we have a valid token
+      websocketManager.connect();
       phoneDisplay?.focus();
     } else {
       console.log('Invalid token, clearing storage...');

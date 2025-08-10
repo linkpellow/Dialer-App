@@ -1,7 +1,7 @@
 import express, { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import Call from '../models/Call';
-import { Server as IOServer } from 'socket.io';
+// import { Server as IOServer } from 'socket.io';
 import path from 'path';
 import dotenv from 'dotenv';
 
@@ -9,7 +9,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 const WEBHOOK_SECRET = process.env.TELNYX_WEBHOOK_SECRET;
 
-export default function telnyxWebhook(io: IOServer) {
+export default function telnyxWebhook(io: any) {
   const router = Router();
 
   // Raw body parser middleware
@@ -68,7 +68,7 @@ export default function telnyxWebhook(io: IOServer) {
       const newStatus = statusMap[eventType];
       if (newStatus) {
         await Call.findOneAndUpdate({ callControlId }, { status: newStatus });
-        io.to(`call_${callControlId}`).emit('call-status', { status: newStatus, eventType });
+        io?.to?.(`call_${callControlId}`)?.emit?.('call-status', { status: newStatus, eventType });
       }
 
       return res.status(200).json({ received: true });

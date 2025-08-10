@@ -4,13 +4,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const User_1 = __importDefault(require("../models/User"));
 const auth_1 = require("../middleware/auth");
+const jwt_1 = require("../utils/jwt");
 const router = (0, express_1.Router)();
-const generateToken = (payload) => {
-    return jsonwebtoken_1.default.sign(payload, process.env.JWT_SECRET || 'fallback-secret', { expiresIn: '24h' });
-};
 // Register
 router.post('/register', async (req, res) => {
     const { email, password } = req.body;
@@ -27,7 +24,7 @@ router.post('/register', async (req, res) => {
         }
         const user = new User_1.default({ email, password });
         await user.save();
-        const token = generateToken({ userId: user._id.toString(), email: user.email });
+        const token = (0, jwt_1.generateToken)({ userId: user._id.toString(), email: user.email });
         return res.status(201).json({ token, user: { id: user._id, email: user.email } });
     }
     catch (error) {
@@ -46,7 +43,7 @@ router.post('/login', async (req, res) => {
         if (!user || !(await user.comparePassword(password))) {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
-        const token = generateToken({ userId: user._id.toString(), email: user.email });
+        const token = (0, jwt_1.generateToken)({ userId: user._id.toString(), email: user.email });
         return res.json({ token, user: { id: user._id, email: user.email } });
     }
     catch (error) {
