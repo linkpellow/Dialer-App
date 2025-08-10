@@ -1,13 +1,9 @@
 import { Router, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import { authenticate } from '../middleware/auth';
+import { generateToken } from '../utils/jwt';
 
 const router = Router();
-
-const generateToken = (payload: { userId: string; email: string }) => {
-  return jwt.sign(payload, process.env.JWT_SECRET || 'fallback-secret', { expiresIn: '24h' });
-};
 
 // Register
 router.post('/register', async (req: Request, res: Response) => {

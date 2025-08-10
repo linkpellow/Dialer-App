@@ -102,15 +102,22 @@ class WebSocketService {
         console.log(`📤 [WEBSOCKET] Broadcasted selectLead to ${this.clients.size} clients`);
     }
     setupWebhookIntegration() {
-        // SFX file mapping for Telnyx webhook events
+        // Initialize SFX mapping
         const sfxMapping = {
             'call-initiated': 'call-initiated.wav',
             'call-answered': 'call-answered.wav',
             'call-hangup': 'call-hangup.wav',
             'call-inbound': 'call-inbound.wav',
-            'error': 'error.wav'
+            'error': 'error.wav',
+            // Call Flow Events
+            'call_initiating': 'buttons.wav',
+            'dialing': 'call-initiated.wav',
+            'ringing': 'call-inbound.wav',
+            'answered': 'call-answered.wav',
+            'call_ending': 'call-hangup.wav',
+            'call_ended': null // No audio for ended state
         };
-        // Listen to webhook events and broadcast to connected clients with SFX mapping
+        // Listen for webhook events and broadcast to clients
         webhooks_1.WebhookEvents.on('call-initiated', (payload) => {
             console.log(`🔊 [SFX] Playing: ${sfxMapping['call-initiated']}`);
             this.broadcastToAll({
@@ -141,6 +148,55 @@ class WebSocketService {
                 event: 'call-inbound',
                 data: payload,
                 sfx: sfxMapping['call-inbound']
+            });
+        });
+        // Call Flow Events
+        webhooks_1.WebhookEvents.on('call_initiating', (payload) => {
+            console.log(`🔊 [SFX] Playing: ${sfxMapping['call_initiating']}`);
+            this.broadcastToAll({
+                event: 'call_initiating',
+                data: payload,
+                sfx: sfxMapping['call_initiating']
+            });
+        });
+        webhooks_1.WebhookEvents.on('dialing', (payload) => {
+            console.log(`🔊 [SFX] Playing: ${sfxMapping['dialing']}`);
+            this.broadcastToAll({
+                event: 'dialing',
+                data: payload,
+                sfx: sfxMapping['dialing']
+            });
+        });
+        webhooks_1.WebhookEvents.on('ringing', (payload) => {
+            console.log(`🔊 [SFX] Playing: ${sfxMapping['ringing']}`);
+            this.broadcastToAll({
+                event: 'ringing',
+                data: payload,
+                sfx: sfxMapping['ringing']
+            });
+        });
+        webhooks_1.WebhookEvents.on('answered', (payload) => {
+            console.log(`🔊 [SFX] Playing: ${sfxMapping['answered']}`);
+            this.broadcastToAll({
+                event: 'answered',
+                data: payload,
+                sfx: sfxMapping['answered']
+            });
+        });
+        webhooks_1.WebhookEvents.on('call_ending', (payload) => {
+            console.log(`🔊 [SFX] Playing: ${sfxMapping['call_ending']}`);
+            this.broadcastToAll({
+                event: 'call_ending',
+                data: payload,
+                sfx: sfxMapping['call_ending']
+            });
+        });
+        webhooks_1.WebhookEvents.on('call_ended', (payload) => {
+            console.log(`🔊 [SFX] Call ended (no audio)`);
+            this.broadcastToAll({
+                event: 'call_ended',
+                data: payload,
+                sfx: null // No audio for ended state
             });
         });
         webhooks_1.WebhookEvents.on('error', (payload) => {

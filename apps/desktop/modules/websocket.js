@@ -16,6 +16,10 @@ export class WebSocketManager {
 
   connect() {
     try {
+      if (!this.token) {
+        console.warn('⚠️ [WEBSOCKET] Cannot connect: no auth token set');
+        return false;
+      }
       console.log('🔧 [WEBSOCKET] Connecting to WebSocket server...');
       
       const wsUrl = config.api.wsUrl + '/ws';

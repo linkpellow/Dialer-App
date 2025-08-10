@@ -48,7 +48,9 @@ export class ApiClient {
   async validateToken() {
     try {
       const response = await this.request('GET', '/auth/validate');
-      return response.valid;
+      // Backend returns { user: {...} } on success
+      const isValid = !!response && !!response.user;
+      return isValid;
     } catch (error) {
       console.log('Token validation failed:', error.message);
       return false;
