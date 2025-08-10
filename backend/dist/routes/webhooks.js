@@ -24,22 +24,42 @@ router.post('/telnyx', (req, res) => {
         console.error('[WEBHOOK] Invalid webhook payload');
         return res.sendStatus(400);
     }
+    // Handle Telnyx events and emit call flow events
     // Emit events for internal app communication
     switch (event) {
         case 'call.initiated':
+            console.log('📞 [WEBHOOK] Call initiated:', payload.call_control_id);
             exports.WebhookEvents.emit('call-initiated', payload);
+            exports.WebhookEvents.emit('dialing', payload);
+            break;
+        case 'call.ringing':
+            console.log('📞 [WEBHOOK] Call ringing:', payload.call_control_id);
+            exports.WebhookEvents.emit('ringing', payload);
             break;
         case 'call.answered':
+            console.log('📞 [WEBHOOK] Call answered:', payload.call_control_id);
             exports.WebhookEvents.emit('call-answered', payload);
+            exports.WebhookEvents.emit('answered', payload);
             break;
         case 'call.hangup':
+            console.log('📞 [WEBHOOK] Call hangup:', payload.call_control_id);
             exports.WebhookEvents.emit('call-hangup', payload);
+            exports.WebhookEvents.emit('call_ending', payload);
+            setTimeout(() => {
+                exports.WebhookEvents.emit('call_ended', payload);
+            }, 1000);
             break;
         case 'call.inbound':
+            console.log('📞 [WEBHOOK] Inbound call:', payload.call_control_id);
             exports.WebhookEvents.emit('call-inbound', payload);
+            exports.WebhookEvents.emit('ringing', payload);
+            break;
+        case 'call.failed':
+            console.log('📞 [WEBHOOK] Call failed:', payload.call_control_id);
+            exports.WebhookEvents.emit('call_ended', { ...payload, error: 'Call failed' });
             break;
         default:
-            console.log('[WEBHOOK] Unhandled event:', event);
+            console.log('📞 [WEBHOOK] Unknown event:', event);
             exports.WebhookEvents.emit('error', { event, payload });
     }
     return res.sendStatus(200);

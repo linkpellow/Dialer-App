@@ -86,7 +86,15 @@ export class TelnyxManager {
   async makeCall(phoneNumber) {
     try {
       console.log('📞 [TELNYX] Making call to:', phoneNumber);
-      
+
+      if (!this.client) {
+        console.log('🔧 [WEBRTC] Telnyx client not initialized, initializing...');
+        const initialized = await this.initialize();
+        if (!initialized) {
+          throw new Error('Failed to initialize Telnyx WebRTC');
+        }
+      }
+
       if (!this.localStream) {
         console.log('🎤 [AUDIO] Getting microphone stream...');
         this.localStream = await navigator.mediaDevices.getUserMedia({
@@ -99,54 +107,69 @@ export class TelnyxManager {
         });
         console.log('✅ [AUDIO] Microphone stream obtained');
       }
-      
-      console.log('🔗 [WEBRTC] Setting up peer connection...');
-      this.peerConnection = new RTCPeerConnection({
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' }
-        ]
+
+      // Place outbound call using TelnyxRTC so media flows through the Electron app
+      console.log('📞 [TELNYX] Initiating WebRTC call via TelnyxRTC.newCall ...');
+      this.call = this.client.newCall({
+        destinationNumber: phoneNumber
       });
-      
-      this.localStream.getTracks().forEach(track => {
-        console.log('🎤 [WEBRTC] Adding audio track to peer connection');
-        this.peerConnection.addTrack(track, this.localStream);
+
+      // Attach event listeners for call lifecycle
+      this.call.on('ringing', () => {
+        console.log('📞 [TELNYX] Call ringing');
+        this.callStateManager.setState(CALL_STATES.RINGING);
       });
-      
-      this.setupPeerConnectionHandlers();
-      
-      console.log('📞 [TELNYX] Initiating call via REST API...');
-      const response = await fetch('https://api.telnyx.com/v2/calls', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${TELNYX_CONFIG.apiKey}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          to: phoneNumber,
-          connection_id: TELNYX_CONFIG.connectionId,
-          webhook_url: 'https://crokodial.com/api/webhooks/telnyx',
-          webhook_url_method: 'POST'
-        })
+
+      this.call.on('active', () => {
+        console.log('✅ [TELNYX] Call active');
+        this.callStateManager.setState(CALL_STATES.ACTIVE);
       });
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(`Telnyx API error: ${response.status} - ${JSON.stringify(errorData)}`);
-      }
-      
-      const callData = await response.json();
-      console.log('✅ [TELNYX] Call initiated successfully:', callData);
-      
-      this.currentCallControlId = callData.call_control_id;
-      this.startCallStatusPolling(this.currentCallControlId);
-      
-      return { 
-        success: true, 
-        call: { 
-          id: this.currentCallControlId,
-          controlId: this.currentCallControlId,
-          peerConnection: this.peerConnection,
+
+      this.call.on('hangup', () => {
+        console.log('📞 [TELNYX] Call hung up');
+        this.cleanup();
+      });
+
+      this.call.on('error', (err) => {
+        console.error('❌ [TELNYX] Call error:', err);
+        this.callStateManager.setState(CALL_STATES.DISCONNECTED, 'Call failed');
+      });
+
+      // Connect local mic to the underlying peer connection once available
+      // Some SDKs expose peerConnection; if not exposed, audio is handled internally by the SDK
+      try {
+        const pc = this.call.peerConnection || this.peerConnection;
+        if (pc && this.localStream) {
+          this.localStream.getTracks().forEach(track => pc.addTrack(track, this.localStream));
+        }
+      } catch {}
+
+      // Capture remote audio if the SDK surfaces it via peer connection
+      try {
+        const pc = this.call.peerConnection || this.peerConnection;
+        if (pc) {
+          pc.ontrack = (event) => {
+            console.log('🎤 [WEBRTC] Received remote audio track');
+            const remoteStream = event.streams[0];
+            const remoteAudio = document.createElement('audio');
+            remoteAudio.srcObject = remoteStream;
+            remoteAudio.autoplay = true;
+            remoteAudio.volume = 1.0;
+            document.body.appendChild(remoteAudio);
+            console.log('✅ [AUDIO] Remote audio connected');
+          };
+        }
+      } catch {}
+
+      // The Telnyx WebRTC SDK manages signaling; return an object including an id if present
+      this.currentCallControlId = this.call.id || this.call.call_control_id || null;
+
+      return {
+        success: true,
+        call: {
+          id: this.currentCallControlId || 'webrtc-call',
+          controlId: this.currentCallControlId || 'webrtc-call',
+          peerConnection: this.call.peerConnection || null,
           localStream: this.localStream
         }
       };
@@ -205,17 +228,22 @@ export class TelnyxManager {
   async hangup() {
     try {
       console.log('📞 [TELNYX] Hanging up call');
-      
+
+      // Prefer SDK hangup when available
+      if (this.call && typeof this.call.hangup === 'function') {
+        await this.call.hangup();
+        this.cleanup();
+        return { success: true };
+      }
+
+      // REST fallback (if call_control_id was created server-side)
       const callControlId = this.call?.call_control_id || this.call?.id || this.currentCallControlId;
-      
       if (!callControlId) {
         console.log('📞 [TELNYX] No call control ID found');
         this.callStateManager.setState(CALL_STATES.DISCONNECTED);
         return { success: true };
       }
-      
-      console.log('📞 [TELNYX] Hanging up call with control ID:', callControlId);
-      
+
       const response = await fetch(`https://api.telnyx.com/v2/calls/${callControlId}/actions/hangup`, {
         method: 'POST',
         headers: {
@@ -223,7 +251,7 @@ export class TelnyxManager {
           'Content-Type': 'application/json'
         }
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         console.error('❌ [TELNYX] API hangup failed:', errorData);
@@ -231,9 +259,8 @@ export class TelnyxManager {
         const result = await response.json();
         console.log('✅ [TELNYX] Call hung up successfully via API:', result);
       }
-      
+
       this.cleanup();
-      
       return { success: true };
     } catch (error) {
       console.error('❌ [TELNYX] Failed to hangup call:', error);
