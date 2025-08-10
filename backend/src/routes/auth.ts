@@ -1,13 +1,13 @@
 import { Router, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
+// jwt import no longer needed; token generation handled by utils/jwt
 import User from '../models/User';
 import { authenticate } from '../middleware/auth';
+import { generateToken } from '../utils/jwt';
+// NOTE: generateToken is re-exported from utils/jwt and already applies the
+// global JWT secret & expiration settings, so we remove the route-specific
+// duplicate implementation above.
 
 const router = Router();
-
-const generateToken = (payload: { userId: string; email: string }) => {
-  return jwt.sign(payload, process.env.JWT_SECRET || 'fallback-secret', { expiresIn: '24h' });
-};
 
 // Register
 router.post('/register', async (req: Request, res: Response) => {
