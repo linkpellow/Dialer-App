@@ -103,6 +103,16 @@ export class WebSocketService {
         this.handleSelectLead(clientId, message.data as LeadData);
         break;
       
+      case 'initiateCall':
+        // Broadcast initiateCall to all connected clients
+        this.broadcastMessage({ type: 'initiateCall', data: message.data });
+        break;
+
+      case 'hangupCall':
+        // Broadcast hangupCall to all connected clients
+        this.broadcastMessage({ type: 'hangupCall', data: message.data });
+        break;
+      
       case 'ping':
         this.sendToClient(clientId, { event: 'pong', data: { timestamp: Date.now() } });
         break;
